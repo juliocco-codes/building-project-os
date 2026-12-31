@@ -164,7 +164,7 @@ test("the published CLI commands work across fresh processes with no external se
 
 test("the family review reports open, sent, then one evidence-backed closure across fresh processes", t => {
   const { dir, parent, fixture } = exercise(t);
-  const cli = fileURLToPath(new URL("../scripts/mac-evening-review.mjs", import.meta.url));
+  const cli = fileURLToPath(new URL("../src/whatsapp-reply-cli.mjs", import.meta.url));
   const review = () => execFileSync(process.execPath, [cli, "review", dir], { encoding: "utf8" });
   const incoming = file("parent-bill-acknowledgment.json");
   assert.match(review(), /Open\nMom asked,.*April electricity bill/);

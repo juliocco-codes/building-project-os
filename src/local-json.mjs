@@ -22,7 +22,7 @@ export function locked(dir, action) {
   const lock = join(dir, ".lock");
   try { mkdirSync(lock); }
   catch (error) {
-    if (error.code === "EEXIST") throw new Error("Workspace locked. Verify the owner has exited before removing .lock; see the recovery guide.");
+    if (error.code === "EEXIST") throw new Error("Workspace locked. Check that nothing else is still running here, then delete the .lock folder and try again.");
     throw error;
   }
   try { return action(); } finally { rmdirSync(lock); }

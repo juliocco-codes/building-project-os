@@ -4,8 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { localDate } from "../src/evening-review.mjs";
-import { layout, jobPlist, prepare } from "../scripts/mac-evening-review.mjs";
+import { fileURLToPath } from "node:url";
 import { readMirrorConfig, readMirrorFixture, renderMirror } from "../src/whatsapp-mirror.mjs";
 
 const file = new URL("../examples/whatsapp-mirror-parent.json", import.meta.url);
@@ -107,25 +106,14 @@ test("forwarded, quoted, edited, and clipped rows get contextual review only; un
   }
 });
 
-test("staged timer uses its copy of the reader; missing config preserves unrelated report contents", t => {
-  const home = staged(t);
-  const paths = layout(home);
-  const config = join(home, "missing & private.json");
-  const plist = jobPlist(paths, "19:00", process.execPath, config);
-  assert.match(plist, /missing &amp; private/);
-  assert.throws(() => jobPlist(paths, "19:00", process.execPath, "relative"));
-  prepare(paths, plist);
-  const result = spawnSync(process.execPath, [paths.worker, paths.input, paths.reports, config], { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  const day = localDate(new Date());
-  const report = readFileSync(join(paths.reports, day + ".txt"), "utf8");
-  assert.match(report, /Trail map proof[\s\S]*Workshop room[\s\S]*Coverage unavailable/);
-  assert.doesNotMatch(report, /missing & private|No retained messages/);
-});
-
-test("rerunning the installed worker replaces yesterday's sync evidence with a visible same-day limitation", t => {
-  const home = staged(t);
-  const paths = layout(home);
+test("the command reads the examples and a private config, and never shows a failed read as a quiet chat", t => {
+  const home = mkdtempSync(join(tmpdir(), "mirror-cli-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const cli = fileURLToPath(new URL("../src/whatsapp-mirror-cli.mjs", import.meta.url));
+  const command = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  const example = command("--example", fileURLToPath(new URL("../examples/whatsapp-mirror-parent.json", import.meta.url)));
+  assert.equal(example.status, 0, example.stderr);
+  assert.match(example.stdout, /Open request \(fictional case\)[\s\S]*parent-april-copy/);
   const config = join(home, "config.json");
   const binary = join(home, "synthetic-client");
   const responses = join(home, "responses.json");
@@ -146,20 +134,18 @@ test("rerunning the installed worker replaces yesterday's sync evidence with a v
     'else if (args.includes("list")) console.log(JSON.stringify(fixture.list));\n' +
     'else process.exit(1);\n', { mode: 0o700 });
   writeFileSync(config, JSON.stringify({ binary, store: home, chatRef: source.chatRef, chatJid: source.chatJid }));
-  prepare(paths, jobPlist(paths, "19:00", process.execPath, config));
-  const run = () => {
-    const job = spawnSync(process.execPath, [paths.worker, paths.input, paths.reports, config], { encoding: "utf8" });
-    assert.equal(job.status, 0, job.stderr);
-    return readFileSync(join(paths.reports, localDate(new Date()) + ".txt"), "utf8");
-  };
-  const report = run();
-  assert.match(report, /local archive[\s\S]*Review incoming message[\s\S]*parent-april-copy/);
-  assert.doesNotMatch(report, /Open request \(fictional case\)/);
+  const live = command("--config", config);
+  assert.equal(live.status, 0, live.stdout + live.stderr);
+  assert.match(live.stdout, /local archive[\s\S]*Review incoming message[\s\S]*parent-april-copy/);
+  assert.doesNotMatch(live.stdout, /Open request \(fictional case\)/);
   source.doctor.data.store.last_sync_at = new Date(sync.getTime() - 86_400_000).toISOString();
   writeFileSync(responses, JSON.stringify(source));
-  const stale = run();
-  assert.match(stale, /Trail map proof[\s\S]*Coverage unavailable[\s\S]*15 minutes/);
-  assert.doesNotMatch(stale, /parent-april-copy|No retained messages/);
+  const stale = command("--config", config);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stdout, /Coverage unavailable[\s\S]*15 minutes/);
   writeFileSync(binary, "#!/bin/sh\necho private-store-error >&2\nexit 1\n");
-  assert.doesNotMatch(run(), /private-store-error|parent-april-copy|No retained messages/);
+  const broken = command("--config", config);
+  assert.equal(broken.status, 1);
+  assert.doesNotMatch(broken.stdout + broken.stderr, /private-store-error|parent-april-copy|No retained messages/);
+  assert.equal(command("--config").status, 1);
 });

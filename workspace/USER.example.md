@@ -1,20 +1,36 @@
-# Example user defaults
+# About me
 
-All details in this file are fictional. Replace it locally and never commit the completed version.
+Copy this into your private folder as `USER.md` and replace every example. Keep it to one page, and keep the finished version out of public repos.
 
-## Working preferences
+## The basics
 
-- Prefer one concise recommendation after a short comparison.
-- Use current primary sources for prices, schedules, policies, and availability.
-- Explain material trade-offs rather than returning an unranked list.
-- Ask only for information that changes the decision.
+- I live in Example City and work Monday to Friday.
+- I use Google Calendar for everything with a time.
 
-## Default authority
+## What this is for
 
-- Reading public information, comparing options, and drafting are allowed.
-- Sending, booking, purchasing, deleting, publishing, and changing permissions require explicit review.
-- Credentials, identity verification, legal acceptance, and physical actions always belong to the user.
+- The first thing I want fixed: I forget to follow up on unpaid invoices.
+- What I keep re-explaining: who my clients are and what we agreed.
+- Where things live today: Gmail, Google Calendar, Apple Notes.
+- It's worth it if, a month from now, nothing is more than a week late without me knowing.
 
-## Optional internal maintenance
+## How I like to work
 
-Default: propose changes only. Before enabling automatic upkeep, explicitly name approved sources, destinations, facts, exclusions, conflict handling, and required evidence. This template grants no maintenance authority by itself. See the [maintenance design](../docs/knowledge-and-continuity.md).
+- Lead with the answer, then the reason.
+- Give me one recommendation. Show other options only when it's close.
+- Ask me only when my answer would change what you do, and never what my records already say.
+
+## What you can do without asking
+
+- Read my records and connected sources.
+- Change my own calendar, lists, notes, and drafts. Tell me in one line, and keep an undo.
+
+## What waits for my yes
+
+- Anything another person would receive or see.
+- Anything that costs money.
+- Publishing, and deleting for good.
+
+## Agreed in advance
+
+Exceptions I've approved, each with its limit. For example: restaurant bookings with no deposit.
