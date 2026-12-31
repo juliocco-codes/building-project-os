@@ -1,17 +1,23 @@
-# Private voice guide template
+# How I write
 
-Replace this fictional template locally with the owner's approved preferences. Keep the completed guide and private samples outside this public repository.
+Copy this into your private folder as `VOICE.md`. Keep real messages and samples out of public repos.
 
-## Rules across formats
+## Always
 
-Record language, spelling, punctuation, and vocabulary preferences. Preserve intended meaning, certainty, commitments, and the relationship with the reader. Distinguish assistant replies from drafts in the owner's name.
+- The language and spelling I use, and words I never use.
+- Punctuation habits, such as no exclamation marks at work.
 
-## References by purpose
+## By type of message
 
-| Format | Approved reference | What to learn | Evidence date |
-| --- | --- | --- | --- |
-| Essay | Private path or approved public URL | Argument, pacing, examples, tone | Date endorsed |
-| Project page | Private path or approved public URL | Length, workflow detail, claims | Date endorsed |
-| Professional message | Private source reference | Warmth, compression, requested action | Date sent or approved |
+| Type | A real example I'm happy with | What to notice |
+| --- | --- | --- |
+| Family | Link to a private sample | Greeting, length, warmth |
+| Work email | Link to a private sample | How I open, how I ask |
+| Public writing | Link to something I published | Sentence length, humor, pace |
 
-Current explicit corrections take precedence. Unaccepted generated drafts do not establish preferences. Engagement metrics alone do not define voice. Before delivery, compare the draft with the closest approved reference.
+## Rules for drafts
+
+- My own words in this conversation come first, then the samples.
+- Match how I write to that person, not how I write in general.
+- Compare what I changed in your last draft, and learn from it.
+- A draft I never approved is not an example of how I write.

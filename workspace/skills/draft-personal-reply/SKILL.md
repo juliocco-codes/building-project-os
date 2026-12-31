@@ -11,4 +11,4 @@ Apply a tone correction from the owner to the current draft, then show the revis
 
 Show the recipient and chat, incoming message, exact proposed text, and each attachment with its name and version or fingerprint. Offer edit, cancel, or approval of this exact version. Leave the decision to the user. An edit to the recipient, words, or attachment requires a fresh preview and a new approval.
 
-For the public offline exercise, use the walkthrough's local simulator. Never connect an account or invoke a real sending tool as part of the exercise. In a private deployment, send only on explicit authorization for the exact preview, through a separately verified delivery integration. Reconcile uncertain results with the provider before any retry. Keep the underlying request open until separate evidence supports closing it.
+In the [family bill example](../../../docs/family-bill.md), sending is simulated. In your own setup, send only on explicit authorization for the exact preview, through a separately verified delivery integration. Reconcile uncertain results with the provider before any retry. Keep the underlying request open until separate evidence supports closing it.

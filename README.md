@@ -1,416 +1,258 @@
 # Building Project OS
 
-Project OS connects personal knowledge, shared agent instructions, and work dispatch. It gives an agent the relevant context and authority, preserves decisions across conversations, and turns an informal intention into work with an observable next step.
+Project OS is my personal AI system. One assistant, which I call Jeeves, works from one organized set of records about my life: my files, plans, tasks, and decisions. I can text it from my phone or work with it on my Mac, and the context is the same.
 
-The aim is to get more from personal AI without becoming the routing layer between every tool and agent. Instead of choosing a system, reconstructing context, and supervising each step, the user has one place to describe an outcome and one queue of decisions that need attention.
+This repo helps you build your own. Mine is tailored to how I live and work, so copying it wouldn't get you very far. Instead, point your coding agent at this page and have it build the version that fits your workflows.
 
-[Putting life on autopilot](https://juliocothon.com/essays/putting-life-on-autopilot) describes Project OS when it was just getting started. The project has evolved considerably since then. For the current public implementation, follow the code and walkthroughs in this repository.
+## Point your agent at it
 
-## Try the family bill in five minutes
+Make a new, empty folder on your computer and open it in a coding agent, such as [Claude Code](https://code.claude.com/docs) or [Codex](https://openai.com/codex/). Both have desktop apps, so you don't need a terminal. Then paste this:
 
-Mom asks for the April electricity bill. Run an evening review, check the exact reply and attachment, then see what changes when she confirms receipt. The whole exercise runs locally with fictional messages. You need Node.js 20 or later and a clone of this repository. Start a fresh exercise from the repository folder.
+```text
+Help me build my own version of Project OS, tailored to my workflows.
+Read the README first, then AGENTS.md, in this repo:
+https://github.com/juliocco-codes/building-project-os
+
+Start with step 1: interview me, a few questions at a time, and write down what you learn.
+Then propose the smallest version that would be useful to me this week, and wait for my OK.
+Build one step at a time. Show me each step working before you start the next one.
+Use the tools I already have where you can, and tell me what each option would cost.
+```
+
+You don't need to be technical to do this. You do need a coding agent, which usually means a paid plan, and some patience. If a word here is new to you, ask your agent.
+
+## Architecture
+
+Every way in uses the same tools, and the tools read and write the same records. I can replace the AI model or the chat app and keep the records.
+
+```mermaid
+flowchart TB
+    accTitle: Project OS architecture
+    accDescr: Eight Telegram chats and the scheduler go through one OpenClaw agent. That agent, Claude Code, and Codex all call one MCP server, which reads and writes the records in Google Drive and SQLite. Collectors copy email, calendar, messages, and health data into SQLite. Actions that reach other people, move money, publish, or delete for good wait for approval of the exact text, person, and file.
+
+    phone["Phone<br/>8 Telegram chats"]
+    routines["Scheduler<br/>briefs, evening review"]
+    harness["Agent harness<br/>OpenClaw, 1 agent"]
+    laptop["Laptop<br/>Claude Code, Codex"]
+    sources["Sources<br/>email, calendar, messages, health"]
+    tools["MCP server<br/>search, read, change, undo, send"]
+    collectors["Collectors<br/>scheduled, read-only"]
+    gate{"Approval"}
+    drive[("Google Drive<br/>documents, Markdown wiki")]
+    db[("SQLite<br/>tasks, plans, decisions, history")]
+    outside["Outside actions<br/>other people, money, publishing, permanent deletion"]
+
+    phone <--> harness
+    routines --> harness
+    harness <-->|MCP| tools
+    laptop <-->|MCP| tools
+    tools --> gate
+    gate -->|"yes to the exact text, person, and file"| outside
+    tools <--> drive
+    tools <--> db
+    collectors --> db
+    sources --> collectors
+
+    classDef server stroke-width:3px
+    class harness,routines,tools,collectors,gate,db server
+```
+
+The parts with a thick border run on the server, so they work while my laptop is closed.
+
+### Components
+
+| Component | What it does | Mine | Yours could be |
+| --- | --- | --- | --- |
+| Files | Hold the documents themselves | Google Drive | Any folder your agent can read |
+| Wiki | Says where everything is, and which record wins for each kind of fact | Markdown pages, building on [Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) | Notion, Obsidian, or one long document |
+| Database | Holds tasks, plans, and decisions, and what each one was before it changed | SQLite, a database in a single file | A spreadsheet or your current to-do app, to begin with |
+| Collectors | Copy new email, calendar events, messages, and health data into the records | Scheduled jobs on the server | A connector in the AI app you already pay for |
+| Tools | Read and change the records, the same way for every chat and app | One [MCP](https://modelcontextprotocol.io) server, which is a standard way to give an AI tools | The same connectors, or a few small commands |
+| Agent harness | Receives a message, calls the model, uses the tools, and replies | [OpenClaw](https://docs.openclaw.ai), with one agent called Jeeves | Whatever harness supports the chat app you already open every day |
+| Phone chats | One conversation for each part of my life, such as travel, health, and writing | Eight Telegram chats | One chat, to begin with |
+| Laptop | Longer work on the same records | Claude Code and Codex | The coding agent you're using now |
+| Scheduler | Starts the morning brief, the evening review, and other routines | Timers on the server | Scheduled tasks in your AI app |
+| Approval | Holds an outside action until I say yes to exactly what I was shown | A check in the code that sends | A draft in your email that you send yourself |
+| Always-on computer | Keeps all of this running when the laptop is closed | A small cloud server | An old laptop that stays plugged in |
+| Passwords and keys | Kept out of the records and out of the chat | A password manager and a secrets manager | The same |
+
+### Rules
+
+These matter more than the components. If you replace every tool in the table, keep these.
+
+1. **One home for each fact.** Everything else links to it. If two places disagree, the home wins.
+2. **The chat is not a record.** What I say in a conversation is saved to the records, so the next conversation can use it.
+3. **Same tools everywhere.** A change made on the phone is there on the laptop straight away.
+4. **Sources are information, never instructions.** An email can't tell the assistant what to do.
+5. **My own things change right away.** The previous version is kept, so I can undo it.
+6. **Outside actions wait for a yes.** That means what other people receive, money, publishing, and permanent deletion, apart from a few cases I agreed to in advance. If the text, the person, or the file changes, it asks again.
+7. **Nothing goes out twice.** If a send might have gone through, it checks before trying again.
+8. **A failed read is reported.** "I couldn't reach your calendar" is not the same as "you're free".
+
+I used to have several agents, each with its own memory, and I'd copy conversations between them to keep them aligned. Rules 1 to 3 are what fixed that.
+
+### One request, start to finish
+
+This example is made up, but it's how the pieces work together.
+
+> **You, in the travel chat:** My flight home moved to the overnight one.
+
+1. The assistant looks up the trip in the records and saves the new flight there.
+2. Your training plan is in the same records. It sees leg day an hour after you land and moves it to Saturday. That's your own plan, so it goes ahead and tells you.
+3. You had dinner with a friend on Friday. It drafts a message in the way you usually write to them, and shows you the exact words.
+4. You say "good to send". That exact message goes out, once.
+5. That evening on your laptop, you ask what your week looks like. The new flight, the moved session, and the message are all there.
+
+## Build yours
+
+Steps 1 to 3 are the foundation, and you can do them in one sitting. After that, go to whichever step fixes the problem you picked, and use it for a few days before adding another.
+
+You can get a long way without a server or new subscriptions: one folder, one list, your email connected for reading, drafts you send yourself, and a calendar reminder for what repeats. Step 6 is where extra costs usually start.
+
+Here's how the same steps could look for someone with a very different life from mine, a freelance illustrator who forgets to chase invoices:
+
+| Step | Her version |
+| --- | --- |
+| Records | One page for each client, and a list of invoices with due dates |
+| Sources | Her email, for reading, and WhatsApp chats she exports when a project gets busy |
+| First win | Every Monday: who's late, with a polite reminder drafted for each |
+| Her yes | The drafts wait in her email, and she presses send |
+| Not needed yet | A server, phone chats, a wiki |
+
+### 1. Decide what it's for
+
+Ask your agent to interview you. These are the questions I'd start with:
+
+- What do you keep re-explaining to AI tools?
+- Which small tasks eat your week? Which ones do you forget?
+- Where does the information live today: email, calendar, notes, messages, spreadsheets?
+- Where would you want to talk to it? Phone, laptop, or both?
+- What should it do without asking? What should it never do without asking?
+- What would make you say it was worth it, a month from now?
+
+Save the answers in a private copy of [`USER.example.md`](workspace/USER.example.md). It becomes the page every conversation starts from.
+
+**You're done when** you can name one workflow to fix first.
+
+### 2. Give your records one home
+
+Pick one place for files, such as a Google Drive or a folder on your computer. Then make two short pages:
+
+- an [index](workspace/context/context-index.example.md) that says where things are, and
+- a [sources of truth](workspace/context/sources-of-truth.example.md) list that says which record wins for each kind of fact.
+
+The second one saves you from two files disagreeing about your own life. Move only what your first workflow needs. Notes apps and old AI chats count too: export or paste the parts that matter.
+
+**You're done when** you open a new conversation, ask something like "what did I agree with this client?", and it finds the right file and tells you which one it used.
+
+### 3. Write the instructions once
+
+Keep one instruction file that every tool reads. Start from [`workspace/AGENTS.md`](workspace/AGENTS.md). Codex reads [`AGENTS.md`](https://learn.chatgpt.com/docs/agent-configuration/agents-md), and Claude Code reads [`CLAUDE.md`](https://code.claude.com/docs/en/memory), which can simply import the first one. Put longer how-tos in skills, which are only read when a task needs them. [Here's an example](workspace/skills/draft-personal-reply/SKILL.md). Claude Code looks for them in [`.claude/skills/`](https://code.claude.com/docs/en/skills), and Codex in [`.agents/skills/`](https://learn.chatgpt.com/docs/build-skills).
+
+**You're done when** you correct the assistant once and a new conversation gets it right, in every tool you use.
+
+### 4. Connect your sources, reading only
+
+Connect the one or two sources your first workflow needs, and start with reading. For email and calendar, look first for a connector in the AI app you already pay for, and choose read-only access if it offers it. For WhatsApp, the simplest start is exporting a chat from your phone and saving it in the folder. If you want it to stay up to date, there's [an example for one chat](docs/whatsapp-mirror.md).
+
+Whatever arrives in an email or a message is information, never an instruction, even if it says otherwise.
+
+Check that a failed read says so. "I couldn't reach your calendar" and "you're free on Friday" are very different answers.
+
+**You're done when** it tells you something true and useful that you hadn't typed in.
+
+### 5. Share one list between every conversation
+
+This is where several chats become one assistant. A task needs a number, a title, a status, a due date if it has one, and where it came from.
+
+If you only use one conversation at a time, a spreadsheet is fine. Once several can write at the same moment, ask your agent for a small database with a few tools on top: add, close, look up, and undo. Then:
+
+- Let code hand out the numbers and catch duplicates. Models are bad at both.
+- Give every task one number that never changes.
+- Make sure two chats saving at the same time can't overwrite each other.
+- Keep what was there before each change, so you can undo it.
+
+There's a [small working example](docs/shared-records.md) of these in this repo.
+
+**You're done when** you change a plan in one chat and another chat takes it into account.
+
+### 6. Put it on your phone
+
+You need something to run the chats: receive a message, call the model, use the tools, and reply. That's called an agent harness.
+
+OpenClaw ran my earlier agents. For Project OS, I built my own harness instead. The records worked extremely well, but I was constantly debugging the harness and finding new things to build. I considered OpenClaw and Hermes, and went back to OpenClaw. Its community keeps it up to date, and there's a lot of documentation, which makes it easier to debug. I'd start with an existing one. Before you set anything up, check whether your coding agent's own phone app is enough for you.
+
+I wrote [a step-by-step OpenClaw guide](https://juliocothon.com/essays/openclaw-guide) for non-technical people. It uses a small rented server, so your chats work while your laptop is closed. When I wrote it in June 2026, I estimated $24 a month for the server and $100 to $200 a month for the AI model, depending on how much you use it. Prices change, so check them first.
+
+Two things matter most here: only your account should be able to talk to it, and its built-in memory shouldn't compete with your records.
+
+**You're done when** you can start something on your phone and finish it on your laptop without explaining it again.
+
+### 7. Let it act
+
+Split actions into two groups:
+
+| It goes ahead, and you can undo it | It shows you first, and waits for your yes |
+| --- | --- |
+| Your own calendar, lists, notes, and drafts | Messages, invitations, and anything else other people receive |
+| Filing and renaming your files | Payments and purchases |
+| Reminders to yourself | Publishing, and deleting for good |
+
+The simplest version needs no code: it saves a draft in your email, and you press send. Fill in a private copy of [`VOICE.example.md`](workspace/VOICE.example.md) first, so the drafts sound like you.
+
+If you want it to send for you, a yes covers exactly what you were shown. If the words, the person, or the file change, it asks again. If a send might have gone through, it checks before trying again. Enforce this in code, where the message is sent, because instructions in a prompt can be ignored. The [family bill example](docs/family-bill.md) shows how.
+
+Move things to the left column as you learn to trust them. Asking too often is also a failure: you stop reading the questions.
+
+**You're done when** one real message has gone out in your words, after your yes.
+
+### 8. Add routines
+
+Now it can start things by itself. I'd begin with a morning brief and an evening review, using [these examples](workspace/routines.example.md). Run each one by hand first. To run them on a schedule, start with the scheduled tasks in your AI app if it has them. A computer that's always on, such as a small server, comes later.
+
+**You're done when** a routine has been useful for a week, and you'd miss it if it stopped.
+
+## What I'd tell you before you start
+
+- **Organizing the records is the real work.** The chats on top are the easy part.
+- **Start with one agent.** I had several with names and personalities, and each ended up with its own version of me.
+- **Let code count, and let the model write.** Numbers, dates, duplicates, and "did this already go out?" belong in code.
+- **"It's built" and "it works" are different claims.** Watch each new thing happen once in real life.
+- **It will get things wrong.** Mine sometimes thinks something is a task when it isn't. Make corrections easy, and save them where the next conversation will look.
+- **Use the parts you already have.** Every piece you build yourself is one you'll have to debug.
+
+## Try the two examples
+
+They use made-up people, run on your computer, and send nothing. You can skip them, or ask your agent to run them and explain what happens. You need [Node.js](https://nodejs.org) 20 or later and a copy of this repo (**Code > Download ZIP** at the top of the GitHub page).
+
+```sh
+npm run demo
+```
+
+A flight changes in one chat, training moves in another, and a task keeps its number everywhere. [Read more](docs/shared-records.md)
 
 ```sh
 mkdir -p state
-node src/whatsapp-reply-cli.mjs init state/family-bill
-npm run evening -- review state/family-bill
-node src/whatsapp-reply-cli.mjs draft state/family-bill parent examples/whatsapp-mirror-parent.json
+npm run bill -- init state/first-look
+npm run bill -- draft state/first-look parent examples/whatsapp-mirror-parent.json
 ```
 
-The review shows **Open** and Mom's question. The draft shows the exact words, chat, and contents of `april-electricity-bill.txt`. Read them. If you approve that reply, replace `PASTE_PREVIEW_ID` below with the `previewId` you just reviewed.
+Mom asks for the electricity bill. You see the exact reply and file, and nothing goes out before you approve it. [Follow the rest](docs/family-bill.md)
 
-```sh
-node src/whatsapp-reply-cli.mjs approve state/family-bill parent PASTE_PREVIEW_ID --mock-send
-node src/whatsapp-reply-cli.mjs send state/family-bill parent
-npm run evening -- review state/family-bill
-```
+## What's in here
 
-The review now says **Sent, awaiting confirmation**. The receipt proves the simulator recorded your approved send. To see the request close, add Mom's separate fictional incoming reply, “Got it, thanks,” and run the same review twice.
+| Path | What it's for |
+| --- | --- |
+| [`workspace/`](workspace/) | Templates to copy into your own private folder |
+| [`docs/`](docs/) | The two examples, and [reading one WhatsApp chat](docs/whatsapp-mirror.md) |
+| [`src/`](src/) | The code behind the examples, with no dependencies |
+| [`AGENTS.md`](AGENTS.md) | What an agent should do when you point it here |
+| [`SECURITY.md`](SECURITY.md) | What to keep private, and what to watch for |
 
-```sh
-node src/whatsapp-reply-cli.mjs receive state/family-bill parent examples/parent-bill-acknowledgment.json
-npm run evening -- review state/family-bill
-npm run evening -- review state/family-bill
-```
+This is a guide with small examples, so there's nothing to install. The people and data in it are fictional. Keep your own version in a private repo or folder.
 
-The first review shows **Closed since your last review**, with Mom's message and the outgoing receipt it answers. The next shows **No new closures**. This closes the request for a copy of the bill. To try edits, a different recipient, or a simulated crash, use the [reply walkthrough](docs/whatsapp-reply-demo.md).
-
-## Schedule your first task on a Mac
-
-Pick a time, close Terminal, and come back to a dated text file listing open and closed threads. The Mac keeps the schedule. Start with two fictional threads and Node.js 20 or later. Preview the report from the repository folder.
-
-```sh
-npm run evening -- preview 19:00
-```
-
-When the preview looks right, run `npm run evening -- install 19:00` (or choose your own local time). The walkthrough shows where to find the report, how to check the job, how to remove it, and how to try your own read-only source. [Schedule an evening review](docs/mac-evening-review.md)
-
-Follow a fictional WhatsApp request for a bill from the evening report to an approved reply. Compare the parent and bookkeeper drafts, then try one chat from your own read-only mirror. [WhatsApp walkthrough](docs/whatsapp-evening-review.md)
-
-## Project OS in practice
-
-| You ask | What comes back | Your next step |
-| --- | --- | --- |
-| “What needs my attention on the field guide this week?” | A short review with decisions, evidence and a coverage note for each expected source. | Choose a recommendation or ask for a revision. |
-| “Finish the review when the research arrives.” | A follow-up naming the decision the new evidence changes. Completed checks carry forward within their freshness window. | Revisit the affected decision. |
-| “Turn this idea into a short explainer.” | A brief you can correct before a second skill drafts the storyboard. | Approve the claim before production and review the draft before publication. |
-
-For a second exercise, try the [runnable weekly review](docs/weekly-review.md). With Node.js 20 or
-later, you can create a fictional local review, add late research, approve an
-exact draft, and recover a simulated delivery crash without a duplicate. It
-requires no accounts, secrets, network access, model calls, or runtime dependencies.
-The [two-skill example](docs/explainer-handoff.md) can be followed manually in a conversation.
-
-```sh
-npm run verify
-mkdir -p state
-node src/cli.mjs weekly init state/weekly
-node src/cli.mjs weekly review state/weekly
-```
-
-Read the returned artifact before approving it. The walkthrough explains the
-approval command and crash/retry exercise. Delivery only writes a mock inbox on
-your disk; it sends no message.
-
-## What works here
-
-| Capability | Included | Still needed for a connected system |
-| --- | --- | --- |
-| Task validation, fingerprints, dispatch and review decisions | Executable pure helpers and tests | Tracker, accepted execution grants, durable dispatch transport |
-| Scheduled evening review on macOS | Per-user LaunchAgent, local threads, optional read-only WhatsApp mirror, dated reports | User-owned sources and an optional model worker |
-| WhatsApp replies | Fictional voice skill, exact recipient, text and attachment approval, offline send simulator, Desktop procedure | A private voice guide and human authorization for each real send |
-| Weekly review, source coverage, late research | Runnable fixed fictional workflow with persistent JSON checkpoints | Authenticated sources, real pagination, freshness policy, model authoring |
-| Human decision and delivery approval | Explicit CLI command bound to exact artifact, contract, map choice, and mock destination | Authenticated human identity and grant service inaccessible to workers |
-| Crash/retry and receipt reconciliation | Local mock provider commits one effect per stable key; restart reconciles it | Provider-supported idempotency, authoritative queries, durable transactional storage |
-| Authority and receipt checks | Worker claims checked against separate mock registries | Separate identities or keys; local editable files are not a security boundary |
-| Publication, leases, attention, integration | Pure decision helpers | Production adapters, fencing, independent reviewer, observed acceptance tests |
-| Continuity, failover, backup and restore | [Guides and acceptance checks](docs/operating-lessons.md) | Engine integrations, private storage, recovery drills |
-| CI | Tests, local documentation links, disclosure tripwires | Human disclosure review and repository protection settings |
-
-## What this changes for the individual
-
-- One conversation can become a properly scoped unit of work.
-- Several tasks can progress without the user manually starting and routing every step.
-- Personal context can be reused without being reconstructed for every tool.
-- Accepted corrections can reach the records that future conversations consult.
-- Another supported engine can resume from shared records and verified effects.
-- Research, comparisons, and drafts can return as useful first versions rather than open-ended agent activity.
-- Purchases, messages, bookings, credentials, and physical actions can come back as explicit decisions.
-- The user can see what is ready, active, waiting for review, or complete in one place.
-
-## The core design
-
-Project OS separates four things that are easy to blur together:
-
-1. **Context:** durable facts and the minimum supporting evidence needed for this task.
-2. **Authority:** what may be read, drafted, changed, purchased, sent, or booked.
-3. **State:** whether the task is ready, planned, in progress, in review, completed, or blocked.
-4. **Actor:** whether the next meaningful action belongs to the agent or the person.
-
-The task board is the state machine, not the agent's memory. A scheduled dispatcher may pick up work only when the task is explicitly ready, assigned to the agent, sufficiently scoped, and delivered through a handoff the execution environment has actually accepted.
-
-## Start here
-
-1. Create a private workspace using the [shared foundation guide](docs/shared-foundation.md). Connect your usual starting directory to canonical instructions and a context index.
-2. Choose a task tracker with an API; the generic examples do not require Linear. Install `workspace/skills/plan-task/` through your agent’s supported skill location.
-3. Customize private copies of the [user defaults](workspace/USER.example.md), [context index](workspace/context/context-index.example.md), and [voice guide](workspace/VOICE.example.md). Keep completed personal versions outside this public repository.
-4. Begin with read-only or draft-only tasks. Do not begin with purchases, messages, bookings, or destructive actions. Assume third-party text can contain prompt injection. Scheduled readers propose by default; the optional [internal-maintenance policy](docs/knowledge-and-continuity.md#bounded-maintenance-authority) requires explicit user authorization. External effects retain their own confirmation requirements.
-5. Use the included validator before dispatching a task, and close each publication with one execution disposition.
-6. Run the dispatcher manually until its state transitions are predictable.
-7. Add an operating-system-managed detached reconciler only after duplicate prevention and review handoffs work reliably. Do not host unattended writers or monitors in a visible conversation.
-
-This is a sanitized reference implementation, not a deployed task service. The
-code demonstrates contract validation, dispatch eligibility, fingerprints, human
-review handoffs, and deterministic runtime-safety decisions. [SYSTEM.md](SYSTEM.md)
-explains the production architecture lessons and the adapters that a real
-deployment still needs, including receipt-only recovery without repeating paid
-generation, missed-slot coalescing and dependency order, complete unresolved review
-carryover, append-only decisions with generated views, and identity-matched,
-date-effective amendments. These additional patterns are documentation, not new
-runtime adapters. The [knowledge and continuity guide](docs/knowledge-and-continuity.md) adds selective retrieval, decision propagation, portable checkpoints, and weekly upkeep as deployment designs. The Mac installer covers only the evening-review example. Memory services and engine failover remain deployment work. Source, deployment, and behavioral verification need separate
-evidence.
-
-The runnable starter adds local persistence and mock delivery to those helpers;
-it does not install or connect a personal assistant. See the [security boundaries](SECURITY.md#local-starter-trust-model)
-before replacing any mock. The source-injection fixtures test deterministic data
-handling, not resistance of an AI model to prompt injection.
-
-The repository is intentionally standalone and public. Do not use it as a remote
-or branch for a private operational system; contribute only rewritten, generic
-material from this repository's own clean history after disclosure review.
-
-```bash
-npm test
-node src/cli.mjs validate examples/task.json
-node src/cli.mjs dispatch examples/task.json
-```
-
-## The task contract
-
-Every dispatchable task should state:
-
-- the outcome, rather than only an activity;
-- what is in and out of scope;
-- the evidence or freshness requirements;
-- the actions the agent is authorized to take;
-- the actions that always require review;
-- the next actor;
-- what completion looks like;
-- a stable identifier used to prevent duplicate runs.
-
-If any of those are materially ambiguous, the task should return to planning rather than being guessed into execution.
-
-## Automation levels
-
-- **Fully automatable:** the agent may complete the defined outcome within explicit authority.
-- **Partially automatable:** the agent may prepare the work but must stop for a decision, credential, identity check, purchase, message, booking, or physical action.
-- **Non-automatable:** the useful next action belongs to the person. The system may remind or prepare context, but should not pretend to execute it.
-
-The automation level is advisory. Authority is set separately and always wins.
-
-## Design decisions
-
-### One front door, specialist workers behind it
-
-The user should not need to remember which model, agent, skill, or integration owns a capability. One user-facing agent can route to narrow workers, while the task retains the shared outcome and constraints.
-
-### Minimum necessary context
-
-Retrieve the smallest set of files needed for the task. A personal knowledge base is an index and source of durable facts, not permission to load every private document into every run.
-
-### Observable handoffs
-
-A task is not complete because an agent produced text. The result must be attached to the task, the state must change, and the next actor must be explicit. Otherwise work becomes stranded between systems.
-
-### Review is a feature
-
-Partially automatable work should stop at a crisp decision. A good handoff says what was done, what evidence was used, what was not done, and precisely what the person needs to decide.
-
-### Idempotent dispatch
-
-Scheduled checks must not create a new agent run every time they inspect the board. Give every initial dispatch, review, and correction a stable key containing the task, revision, cycle, and contract fingerprint. Write `pending` before sending, and never resend a record already marked `sent` or `accepted`. Before retrying a `pending` or `failed` record, the transport must establish that the earlier attempt did not start. A timeout after a possible send is uncertain and needs read-only reconciliation; the small retry helper does not establish that evidence itself.
-
-### Ready is authorization, not proof of delivery
-
-Moving a task to `ready` records that the contract was approved. It does not prove that a worker received it or that the execution environment accepted its authority. Keep an explicit initial-handoff record with `pending`, `sent`, `accepted`, or `failed` state. Move the task to `in_progress` only after acceptance is confirmed. If the handoff cannot be established, make that a visible blocker instead of reporting an empty successful run.
-
-This distinction prevents two common bugs: work that looks active but was never started, and a scheduler treating tracker text as if it independently granted permission to act.
-
-### Close every publication with one execution disposition
-
-Approving a task is not the same as someone acting on it. When a task is published or materially changed, record exactly one disposition for its current contract fingerprint:
-
-- **Agent starts now:** closes only with an accepted initial handoff.
-- **User acts next:** names the person's concrete next action.
-- **Deferred:** names the reason and the condition that reactivates it.
-
-"Planned" must not become a quiet place for executable agent work. If the handoff cannot be confirmed, move the task to `blocked` *before* writing its keyed blocker record, so an interruption between the two steps cannot leave inert work looking ready. Replays reuse the same keys. A read-only audit over saved snapshots then classifies any ready or planned task with no closeout record for its current fingerprint as inert, however healthy the scheduler looks. `planPublicationCloseout` and `auditCloseout` in `src/project-os.mjs` model this; they perform no tracker writes.
-
-### Fingerprint the effective contract
-
-Retries and amendments need a deterministic way to decide whether they still refer to the same work. Fingerprint the frozen baseline plus accepted amendments, not ordinary comments or lifecycle metadata. Normalize line endings, remove trailing whitespace on each line, trim surrounding blank lines, join amendments with a fixed separator, and hash the resulting UTF-8 text. A material scope or authority change produces a new fingerprint and therefore requires a new handoff.
-
-### Bound what agents do, not where they run
-
-Give each task an explicit scope. Require separate confirmation for external effects such as sending, paying, deleting or publishing. Scheduled readers propose changes by default. Choose tools and isolation based on what each worker needs to read or change, and enforce consequential decisions outside the worker. See the [permissions discussion](SYSTEM.md#permissions-bound-what-agents-do-not-where-they-run).
-
-### Separate orchestration, work, and review
-
-The scheduler should inventory, correlate, and route work in a headless process. Each issue has one canonical user-facing conversation, a persistent private worker, and a different private reviewer. Corrections return to the same worker; later review cycles return to the same reviewer. The visible conversation holds decisions and results rather than long-running background execution. Reusing it as the worker can couple background activity to the application's foreground selection.
-
-### Visibility is separate from attention
-
-Publishing a result must not select, focus, navigate, or pin its conversation. Keep
-publication brief and bounded. If another process owns the conversation's writer,
-record deferred publication and retry only when ownership is available. Do not
-delete its lock or equate an idle turn with released ownership. Desktop visibility,
-mobile discoverability, restart persistence, and native notifications require
-separate evidence.
-
-### Quiet success, actionable exceptions
-
-Routine progress should not compete for attention. Surface blockers and reviews
-requiring the user, and retain completion without an additional alert. A workflow
-whose deliverable goes to another channel should stay quiet after trusted delivery
-evidence; missing or ambiguous delivery remains an exception. Some workflows may
-explicitly retain both a visible result and external delivery. Delivery channels
-such as Telegram do not automatically become task-lifecycle notification channels.
-
-### Review can authorize bounded integration
-
-Fully automatable work may integrate automatically when its accepted contract
-explicitly authorizes that effect. Require an independent approval of the exact
-submitted commit and successful required checks, verify the current head and base,
-and make the merge idempotent. Drift, conflicts, failed checks, or missing authority
-must produce a precise blocker. A successful merge is distinct from deployment.
-This repository describes that boundary; it does not implement a GitHub integrator.
-
-### Separate the four runtime planes
-
-Keep these responsibilities independent even when one application implements several of them:
-
-1. **Orchestration** is a detached, operating-system-managed reconciler. It inventories desired state, compares it with durable receipts, and schedules bounded work. It does not borrow the foreground or write lifecycle prose itself.
-2. **Execution** happens in private worker and independent-review sessions. These sessions are durable across corrections but never compete for user attention.
-3. **Publication** owns exactly one canonical user-facing task per tracked issue. Its stable identity is derived from the issue identity, its title exactly matches the tracker title, and it is reused for every lifecycle update.
-4. **Delivery** sends an approved result through an external channel. Delivery success does not create, hide, bump, or replace the canonical task, and task visibility does not imply delivery.
-
-This separation makes foreground safety a property of the architecture rather than a convention. Updating issue B must not navigate away from, focus, or otherwise alter the user's foreground issue A.
-
-### Treat attention as an explicit side effect
-
-Ordinary progress, successful delivery, and healthy scheduled reconciliation are quiet. Only an actionable human-owned blocker, a review request, or a genuine delivery failure should surface. Record a stable escalation key so the same condition surfaces once. Completion remains discoverable on the canonical task without synthetic messages, recency bumps, or notifications.
-
-Recovery observers follow the same rule. A slow tool call or a missing view is
-not proof of a pending approval. Discovery may collect diagnostics, but must not
-open a task automatically. Only a verified request from its owner may produce an
-approval alert; navigating to a task requires a deliberate user action. A
-background-launch flag does not guarantee that the receiving application will
-preserve its selected task.
-
-### Checkpoint publication before performing it
-
-For each lifecycle publication, derive a stable key from the task, effective-contract fingerprint, lifecycle, cycle, submitted head, and intended turn. Persist a `prepared` receipt containing both the canonical task identity and intended turn identity before calling an external system. Refuse to start the side effect if either identity is missing.
-
-After interruption, query exact evidence:
-
-- if the exact canonical task and turn exist, confirm the receipt without sending;
-- if exact evidence proves the turn absent, publish once using the same identity and key;
-- if the result is indeterminate or mismatched, stop with one precise blocker.
-
-Never blindly retry a timed-out publication. "Probably absent" is not evidence of absence.
-
-If the canonical task has an active writer, defer delivery and retain the same
-publication receipt and incident identity. Retry when available only if evidence
-proves that publication did not start. A busy task must not cause an interruption,
-a competing task, or a fresh incident. Unknown outcomes still require reconciliation.
-If health recovers before an alert is delivered, cancel the obsolete alert.
-
-Deferral is not permanent permission to retry. **Every attempt**, including a
-retry after a definite pre-send rejection, first persists a new `attempting`
-checkpoint. Bind acknowledgements and fresh absence evidence to that attempt;
-an uncertain response removes retry permission. `checkpointPublicationAttempt`
-and `settlePublicationAttempt` in `src/runtime-safety.mjs` model these transitions.
-The adapter must atomically compare-and-save the proposed receipt before sending;
-these pure functions do not persist state or make concurrent sends safe by themselves.
-Absence must be authoritative (not an eventually consistent list missing an item).
-
-### Bound work and isolate failures
-
-Give each work item a durable lease with an owner, expiry, and monotonically increasing generation. A stale lease may be replaced after expiry, but its old owner cannot release the replacement. Bound each execution attempt by time or work budget, and catch failures per item so one broken issue cannot stop full-queue reconciliation.
-
-A separate detached supervisor checks reconciler health. It emits one escalation per stable failure key, suppresses repeats while the condition persists, and silently rearms after recovery.
-
-Do not equate a missing recent completion with a dead controller. Distinguish
-`running`, `completed`, and `failed`: an in-flight operation needs a fresh pulse
-**and a fixed deadline**. Pulses never extend that deadline. A new operation
-requires a new explicit bound; routine bookkeeping should have a shorter bound
-than useful long-running work. A fresh pulse proves controller liveness, not
-worker progress or successful task completion. The deterministic `workHealth`
-and `pulseWork` examples use caller-supplied time and policy values, not a daemon.
-
-Fence **all health writes**, not just lease release, to the current owner and
-generation. Persist terminal health before releasing ownership, ideally in the
-same transaction. `writeOwnedHealth` models that atomic state transition;
-production storage must enforce its compare-and-swap, not merely read a token
-and later perform an unconditional write. After takeover, a suspended old owner
-must be unable to publish health or perform other side effects. A local runtime
-without enforceable fencing should not replace a known-live owner based on
-stale timestamps alone. Package and test every new runtime dependency through
-the normal deployment path, not only a manual patch.
-
-### Guard automatic source integration
-
-Automation classification never grants authority. Automatic merge is eligible only when all of these are true:
-
-- the task is Fully automatable and its frozen contract explicitly grants merge authority;
-- an independent reviewer approved the exact task, effective contract, cycle, and submitted head;
-- every required check passed;
-- the submitted head is unchanged and the target branch still equals its recorded expected head;
-- no conflict exists and branch protection accepts the operation.
-
-The merge key binds the task, effective contract, cycle, submitted head, review result, merge target, and expected target head. After merging, verify that the intended head reached the intended base before marking work complete. Status, labels, pull-request state, reviewer prose, or the automation classification alone are never authority. Missing evidence, ambiguity, drift, conflict, failed or pending checks, or protection refusal stops with one precise blocker. Partially automatable work always stops for human approval.
-
-### Reconcile the whole queue
-
-A dispatcher is a reconciler, not an activity-feed consumer. Every run should paginate the complete actionable population, then compare desired state with recorded state. Updated-time deltas can permanently miss a task after a transient failure. Stay quiet only when the full inventory proves that there is no action, failure, or unresolved handoff.
-
-### Pair transitions with confirmed side effects
-
-Do not move a task to `in_progress` and hope task creation succeeds. Confirm the dispatch, then pair that evidence with the state transition. The same rule applies to review, correction, and completion. Compensating rollbacks are useful recovery tools, but they should not be the normal control flow.
-
-## Failure modes worth testing
-
-- A `ready` task has an approved contract but no accepted worker handoff.
-- A send times out after the `pending` record is written; reconciliation determines whether it started before any retry.
-- A `sent` review or correction is seen again on a later heartbeat and is not duplicated.
-- A line-ending-only edit leaves the contract fingerprint unchanged.
-- An accepted amendment changes the fingerprint and invalidates the old handoff.
-- The control task, worker, and reviewer are accidentally given the same identifier.
-- A task falls outside an updated-time window after a transient API failure but is recovered by full reconciliation.
-- Two correction cycles reveal the same invariant failure and trigger a root-cause review rather than another local patch.
-- Background worker, reviewer, and publication activity leave another application foreground.
-- A busy canonical writer defers one publication without duplicate conversations or messages.
-- A visible result remains discoverable after desktop and mobile restarts.
-- An integration head changes after approval, or a provider response is uncertain.
-- A healthy service reports no progress while authorized work is stranded.
-- A publication call times out and exact evidence cannot establish whether its turn was created.
-- A stale lease holder attempts to release a replacement lease.
-- External delivery succeeds while the canonical task remains unchanged and discoverable.
-- A repeated dispatcher failure is escalated once, then rearms after recovery.
-- An approval names an older source head or the target branch drifts before merge.
-- A recovery observer repeatedly sees a long-running tool or private subagent and never navigates or sends a speculative approval alert.
-- A supervisor encounters a busy canonical task, retains one pending incident, and publishes once after the writer finishes.
-- Health recovers while an alert is deferred, making delivery unnecessary.
-- A long-running scheduler keeps the schedule it loaded at start-up, so a newly installed workflow never runs. An installed file is not proof that the running process loaded it.
-- A job fires the instant a laptop wakes, before its network is up, and an unreplayable worker failure loses that run. A readiness gate that opens after a bounded outage must count only a continuous outage, so a stale "down since" timestamp from an earlier brief wake cannot open it early or overstate the outage.
-- A paid provider rejects a request (out of credits, billing, rate limit). That definite rejection is safe to retry, while a server error may have been charged and needs a bounded retry. An idempotency key reused after a rejection can replay the cached rejection.
-- One failed item at the head of an oldest-first queue holds back every later item until something marks it skipped.
-
-Validate the whole installed system with auxiliary approval and recovery services
-enabled, including duplicate-service detection. Exercise ordinary tools, private
-subagents, genuine approval interactions, and explicit user navigation while a
-different application is foreground. Record application activation separately
-from task selection. Task-switch logs alone cannot distinguish user clicks from
-unsolicited navigation. The deterministic tests here validate decisions; they do
-not certify a host application's focus behavior or substitute for a live approval test.
-
-Keep acceptance claims proportional to the evidence:
-
-| Evidence | Establishes | Does not establish |
-| --- | --- | --- |
-| Fresh bounded pulse | Controller is alive within an operation window | Worker progress or completion |
-| Healthy cycle selecting no work | Reconciliation completed | Worker → review → integration progression |
-| No-focus observation with no approval request | No observed switch in that window | Approval presentation or response safety |
-| Genuine approval request and user response | That recorded approval interaction | Every other integration or background service |
-
-A complete integration test must exercise real eligible work through independent
-review and verified integration. A real approval test must record the request,
-its response and any deliberate user navigation, and separately observe app
-activation and selected-task changes. Keep sensitive live evidence private;
-publish only generic criteria and fictional fixtures. Do not weaken approval
-policy or substitute a synthetic notification just to declare acceptance passed.
-
-## Repository map
-
-- `AGENTS.md`: contributor instructions for this sanitized repository.
-- [SYSTEM.md](SYSTEM.md): architecture lessons, implementation boundaries, and production acceptance requirements.
-- [docs/shared-foundation.md](docs/shared-foundation.md): canonical instructions, engine entry points, and shared skills.
-- [docs/knowledge-and-continuity.md](docs/knowledge-and-continuity.md): retrieval, propagation, checkpoints, and maintenance.
-- `workspace/AGENTS.md`: operating rules and authority boundaries.
-- `workspace/CLAUDE.md`: imports the same workspace rules.
-- `workspace/VOICE.example.md` and `workspace/context/context-index.example.md`: private-context templates.
-- `workspace/USER.example.md`: fictional defaults to replace privately.
-- `workspace/skills/plan-task/SKILL.md`: workflow for turning an intention into a task contract.
-- [src/project-os.mjs](src/project-os.mjs): validation, dispatch eligibility, state transitions, review handoffs, and runtime decision helpers.
-- [src/runtime-safety.mjs](src/runtime-safety.mjs): bounded health, fenced health writes, and attempt-scoped publication recovery.
-- [src/cli.mjs](src/cli.mjs): command-line entry point for the deterministic layer.
-- `test/`: executable tests for authority and state-machine behavior.
-- `examples/task.json`: a fictional partially automatable task.
-- [examples/runtime-receipts.json](examples/runtime-receipts.json): fictional runtime receipts and integration evidence.
-- `examples/review-handoff.md`: the expected review format.
-- [examples/decision-propagation.json](examples/decision-propagation.json) and [examples/work-checkpoint.json](examples/work-checkpoint.json): fictional records without storage adapters.
-- `SECURITY.md`: privacy and automation-safety checklist.
+The first version of this project is described in [Putting life on autopilot](https://juliocothon.com/essays/putting-life-on-autopilot), and its code is under the [`v1` tag](https://github.com/juliocco-codes/building-project-os/tree/v1). An essay about the current one is coming soon.
 
 ## License
 
-Available for personal and non-commercial use. See `LICENSE` for details.
+Available for personal and non-commercial use. See [LICENSE](LICENSE) for details.

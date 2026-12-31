@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { digest, locked, read, write } from "./local-json.mjs";
 import { readMirrorFixture } from "./whatsapp-mirror.mjs";
@@ -206,7 +206,8 @@ export function replyCommand(command, dir, name, args = []) {
   if (!dir) fail("Choose a local state directory.");
   if (command === "init") {
     if (name || args.length) fail("init takes only the new state directory.");
-    mkdirSync(dir, { mode: 0o700 });
+    if (existsSync(dir)) fail("This folder already exists. Choose a new name, or carry on without init.");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
     copyFileSync(exampleBill, join(dir, billName));
     write(dir, "replies", { version: 1, drafts: {} });
     write(dir, "approvals", {});

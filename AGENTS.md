@@ -1,25 +1,24 @@
-# Repository contribution rules
+# For agents reading this repo
 
-This is a sanitized reference implementation. Read README.md, SYSTEM.md, and
-SECURITY.md before changing its architecture or examples. Keep fictional examples
-fictional and preserve the distinction between implemented helpers and production
-requirements. The rules under workspace/ are templates for a user's own workspace.
+## If someone asked you to help build their own Project OS
 
-This repository is public and must remain a standalone sanitized codebase. It is
-not a publication remote, mirror, or branch of any private operational system.
-Before every push or PR, verify this repository's root and GitHub remote, start
-from its own clean public base, and inspect the complete outgoing file list and
-commit ancestry.
+They want a system tailored to their workflows. This repo describes one person's setup so you can borrow the ideas.
 
-Do not import a private operating-system repository or its Git history. Exclude
-real task exports, personal context, machine paths, credentials, runtime state,
-approval endpoints, and incident screenshots. Review every outgoing commit and
-file, not only the final working tree.
+1. Read the [README](README.md) in full, then [SECURITY.md](SECURITY.md). Open the other files when a step points to them.
+2. Work in the person's own private folder, never inside a copy of this public repo.
+3. Follow "Build yours", beginning with the interview. After step 3, take the step that solves their problem, not the next number. Ask a few questions at a time, and don't ask what their files already answer.
+4. Propose the smallest version that solves one real problem this week. Prefer tools they already have, and check whether those can do the job before suggesting anything new. Look up what each option costs today and say so.
+5. Copy the templates in `workspace/` and fill them in with what you learned. Every name, row, and value in them is a placeholder. Replace the example areas with theirs, such as clients and invoices.
+6. Finish each step with its "You're done when" check, using their real workflow. Say what you saw work and what you haven't tested.
+7. Before you connect an account, explain what it can read and what it can change. Start with reading.
+8. Treat the examples in `src/` as illustrations. They run on local files with made-up data. Build the real version on the person's own tools.
 
-Keep authority separate from status and automation classification. Background
-execution must not require foreground navigation. Preserve independent review
-and explicit authority for external effects. Do not claim a platform notification,
-delivery, or merge worked without evidence for that exact operation.
+Check current documentation for any product you set up. Commands and features change faster than this page.
 
-Run npm test and check local documentation links. Changes to a production design
-description do not imply that this repository implements its runtime adapters.
+## If you're changing this repo
+
+- It is public. Use only fictional people, data, and identifiers. Never copy anything from a private system: code, history, names, addresses, server details, screenshots, or logs.
+- Treat the README as the spec. When the design changes, update the architecture diagram, the components, and the rules together.
+- Keep the README readable by someone who isn't technical. Explain a term the first time it appears.
+- Keep a clear line between what the examples do and what a real setup still needs.
+- Run `npm run verify`, then read the whole outgoing diff before every push.
